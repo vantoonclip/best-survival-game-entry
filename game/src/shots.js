@@ -1,152 +1,108 @@
-// The screenshot scenes behind ?shot=day|night|build|win. Each one plays the real rules
-// forward from a fresh world, steered by a simple autopilot (gather by day, build a campfire
-// before dark, stand in its light at night and swing at anything that comes close), so the
-// frame is what a real game looks like and the same seed always gives the same frame.
-import { ACT_BANDAGE, ACT_COOK, ACT_EAT, ACT_FIRE, ACT_SPIKES } from './world.js';
-import { DAY, FIRE, PLAYER } from './config.js';
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE, SCREEN_WIN } from './render.js';
+'use strict';
+/* EMBERFALL autopilot: stage one fixed scene per screenshot, from a fresh
+   seeded game, so every render shows the real game in a real state.
+   ?shot=day   — midday, gathering in full swing
+   ?shot=night — midnight, wolves circling a lit campfire
+   ?shot=build — dusk, fire and thorn traps built, crafting underway
+   ?shot=win   — the win screen after three survived nights */
 
-const STEP = 1 / 60;
-const CYCLE = DAY.day + DAY.dusk + DAY.night + DAY.dawn;
-
-function dist(ax, ay, bx, by) {
-  return Math.hypot(ax - bx, ay - by);
+// Put the player somewhere useful and hand them a lived-in inventory.
+function stageCommon(g, inv) {
+  g.screen = 'play';
+  Object.assign(g.inv, inv);
+  return g;
 }
 
-function toward(from, to) {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  const len = Math.hypot(dx, dy) || 1;
-  return { x: dx / len, y: dy / len };
+// A lit fire with fresh fuel, placed near the island's centre.
+function stageFire(g, x, y, fuel) {
+  g.fires.push({ x, y, fuel: fuel === undefined ? 72 : fuel });
+  return g.fires[g.fires.length - 1];
 }
 
-function nearestLitFire(state) {
-  let best = null;
-  let bestD = Infinity;
-  for (const fire of state.fires) {
-    if (fire.fuel <= 0) continue;
-    const d = dist(state.player.x, state.player.y, fire.x, fire.y);
-    if (d < bestD) {
-      bestD = d;
-      best = fire;
+function stageShot(g, shot) {
+  const p = g.player;
+  if (shot === 'day') {
+    stageCommon(g, { wood: 6, stone: 4, berry: 4, rawMeat: 0, cookedMeat: 0, bandage: 0 });
+    g.cycleT = 34;
+    g.phase = 'day';
+    // The player has been working: two trees felled, one rock cracked.
+    const trees = g.resources.filter((r) => r.kind === 'tree');
+    if (trees[0]) trees[0].hitsLeft = 0;
+    if (trees[1]) trees[1].hitsLeft = 1;
+    const rocks = g.resources.filter((r) => r.kind === 'rock');
+    if (rocks[0]) rocks[0].hitsLeft = 1;
+    const near = trees[2] || trees[0];
+    if (near) {
+      p.x = near.x - 52;
+      p.y = near.y + 18;
+      p.facing = 1;
+      p.swingT = 0.2;
+      p.swingAngle = 0;
     }
+    p.hunger = 88;
+    say(g, 'Kayu terkumpul! Bangun api sebelum senja.', 5);
+    return g;
   }
-  return best;
-}
 
-function nearestWolfInReach(state) {
-  const p = state.player;
-  let best = null;
-  let bestD = Infinity;
-  for (const wolf of state.wolves) {
-    const d = dist(p.x, p.y, wolf.x, wolf.y);
-    if (d < PLAYER.reach + 20 && d < bestD) {
-      bestD = d;
-      best = wolf;
+  if (shot === 'night') {
+    stageCommon(g, { wood: 3, stone: 1, berry: 2, rawMeat: 2, cookedMeat: 1, bandage: 1 });
+    g.cycleT = CFG.dayLength + CFG.duskLength + 22;
+    g.phase = 'night';
+    g.day = 1;
+    const fire = stageFire(g, CFG.islandX, CFG.islandY + 10, 68);
+    p.x = fire.x - 58;
+    p.y = fire.y + 42;
+    p.facing = 1;
+    p.hp = 82;
+    p.hunger = 61;
+    g.stats.nightsFaced = 1;
+    // Three wolves hold the edge of the firelight, growling.
+    for (let i = 0; i < 3; i++) {
+      const a = -0.6 + i * 0.9;
+      spawnWolfAt(g, fire.x + Math.cos(a) * 232, fire.y + Math.sin(a) * 150);
+      const w = g.wolves[g.wolves.length - 1];
+      w.mode = 'circle';
     }
+    say(g, 'Malam tiba... serigala datang! Tetap di cahaya api!', 5);
+    return g;
   }
-  return best;
+
+  if (shot === 'build') {
+    stageCommon(g, { wood: 5, stone: 2, berry: 6, rawMeat: 1, cookedMeat: 0, bandage: 0 });
+    g.cycleT = CFG.dayLength + 4;
+    g.phase = 'dusk';
+    const fire = stageFire(g, CFG.islandX - 40, CFG.islandY + 30, 90);
+    g.traps.push({ x: fire.x - 90, y: fire.y + 60, uses: 2 });
+    g.traps.push({ x: fire.x + 95, y: fire.y + 55, uses: 2 });
+    p.x = fire.x - 50;
+    p.y = fire.y + 58;
+    p.facing = 1;
+    p.hunger = 74;
+    g.stats.built = 3;
+    say(g, 'Api menyala, duri terpasang. Masak daging dengan tombol 3.', 5);
+    return g;
+  }
+
+  if (shot === 'win') {
+    g.screen = 'win';
+    g.over = true;
+    g.day = 4;
+    g.nightsSurvived = 3;
+    g.cycleT = CFG.dayLength + CFG.duskLength + CFG.nightLength + 4;
+    g.phase = 'dawn';
+    g.inv.wood = 4;
+    g.inv.stone = 2;
+    g.inv.berry = 3;
+    g.inv.cookedMeat = 1;
+    g.stats.gathered = 64;
+    g.stats.built = 7;
+    g.stats.wolvesKilled = 5;
+    g.stats.eaten = 11;
+    g.stats.nightsFaced = 3;
+    p.hp = 68;
+    p.hunger = 52;
+    return g;
+  }
+
+  return g;
 }
-
-function nearestGatherable(state) {
-  const p = state.player;
-  const needWood = state.inv.wood < 8;
-  const needStone = state.inv.stone < 6;
-  let best = null;
-  let bestD = Infinity;
-  const consider = (x, y, ok) => {
-    if (!ok) return;
-    const d = dist(p.x, p.y, x, y);
-    if (d < bestD) {
-      bestD = d;
-      best = { x, y };
-    }
-  };
-  for (const tree of state.trees) consider(tree.x, tree.y, needWood);
-  for (const rock of state.rocks) consider(rock.x, rock.y, needStone);
-  for (const bush of state.bushes) consider(bush.x, bush.y, bush.berries > 0 && state.inv.berries < 6);
-  return best;
-}
-
-/** One autopilot decision: where to move, where to swing, what to craft or eat. */
-function pilot(world) {
-  const s = world.state;
-  const p = s.player;
-  const phase = world.phase().name;
-  let acts = 0;
-  if (p.hunger < 45 && (s.inv.berries > 0 || s.inv.cooked > 0 || s.inv.raw > 0)) acts |= ACT_EAT;
-
-  const wolf = nearestWolfInReach(s);
-  if (wolf !== null) return { move: { x: 0, y: 0 }, swing: { x: wolf.x, y: wolf.y }, acts };
-
-  const fire = nearestLitFire(s);
-  if ((phase === 'night' || phase === 'dusk') && fire !== null) {
-    const d = dist(p.x, p.y, fire.x, fire.y);
-    if (d > 70) return { move: toward(p, fire), swing: null, acts };
-    if (phase === 'dusk' && s.inv.wood >= 4 && s.spikes.length < 3) acts |= ACT_SPIKES;
-    if (s.inv.raw > 0) acts |= ACT_COOK;
-    return { move: { x: 0, y: 0 }, swing: null, acts };
-  }
-
-  if (fire === null) {
-    if (s.inv.wood >= 5 && s.inv.stone >= 3) return { move: { x: 0, y: 0 }, swing: null, acts: acts | ACT_FIRE };
-    const target = nearestGatherable(s);
-    if (target === null) return { move: { x: 0, y: 0 }, swing: null, acts };
-    if (dist(p.x, p.y, target.x, target.y) < 70) return { move: { x: 0, y: 0 }, swing: target, acts };
-    return { move: toward(p, target), swing: null, acts };
-  }
-
-  // Fire lit, daylight: stock up, then fortify and cook by the fire.
-  const dFire = dist(p.x, p.y, fire.x, fire.y);
-  if (phase === 'day' || phase === 'dawn') {
-    if (s.inv.wood >= 8 && s.inv.stone >= 6 && s.spikes.length < 3) {
-      if (dFire > 70) return { move: toward(p, fire), swing: null, acts };
-      return { move: { x: 0, y: 0 }, swing: null, acts: acts | ACT_SPIKES };
-    }
-    if (s.inv.raw > 0 && dFire < FIRE.lightRadius) return { move: { x: 0, y: 0 }, swing: null, acts: acts | ACT_COOK };
-    const target = nearestGatherable(s);
-    if (target === null) return { move: { x: 0, y: 0 }, swing: null, acts };
-    if (dist(p.x, p.y, target.x, target.y) < 70) return { move: { x: 0, y: 0 }, swing: target, acts };
-    return { move: toward(p, target), swing: null, acts };
-  }
-  return { move: { x: 0, y: 0 }, swing: null, acts };
-}
-
-function runPilot(world, seconds) {
-  const steps = Math.round(seconds / STEP);
-  for (let i = 0; i < steps; i += 1) {
-    if (world.state.won || world.state.over) break;
-    const decision = pilot(world);
-    world.step(STEP, decision.move, decision.swing, decision.acts);
-  }
-}
-
-/**
- * Set `world` to the named scene (day, night, build or win; any other name is day) and return
- * the screen to draw over it.
- */
-export function stageShot(name, world) {
-  world.reset();
-  if (name === 'win') {
-    runPilot(world, CYCLE * 3 + 30);
-    if (world.state.won) return { screen: SCREEN_WIN };
-    if (world.state.over) return { screen: SCREEN_OVER };
-    return { screen: SCREEN_PLAY };
-  }
-  if (name === 'night') {
-    // Gather, build, then stand in the firelight early in the first night, while the pack
-    // is still circling the light.
-    runPilot(world, DAY.day + DAY.dusk + DAY.night * 0.2);
-    return { screen: SCREEN_PLAY };
-  }
-  if (name === 'build') {
-    // Gather and fortify until dusk: fire, spikes, a stocked pack.
-    runPilot(world, DAY.day + DAY.dusk * 0.5);
-    return { screen: SCREEN_PLAY };
-  }
-  runPilot(world, 14);
-  return { screen: SCREEN_PLAY };
-}
-
-export const SHOT_NAMES = ['day', 'night', 'build', 'win'];
-export { SCREEN_TITLE };

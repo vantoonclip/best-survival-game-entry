@@ -1,19 +1,65 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="id">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Emberfall — Survive the Long Night</title>
+<link rel="icon" href="data:,">
+<title>EMBERFALL — Bertahan 3 Malam</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1520; }
-  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-  /* Read aloud, never shown: the status line screen readers announce. */
-  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0a0f1e;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #d7e3f2;
+  }
+  h1 {
+    margin: 0 0 10px;
+    font-size: 22px;
+    letter-spacing: 6px;
+    color: #ffd23e;
+  }
+  h1 span { color: #d7e3f2; font-size: 14px; letter-spacing: 2px; }
+  #wrap {
+    width: min(1280px, 96vw);
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #7ec8f7;
+    border-radius: 10px;
+    box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
+    cursor: crosshair;
+    image-rendering: auto;
+  }
+  p {
+    margin: 10px 0 0;
+    font-size: 13px;
+    text-align: center;
+    color: #9fb2cc;
+  }
+  p b { color: #ffd23e; }
 </style>
 </head>
 <body>
-<canvas id="game" aria-label="Emberfall: gather wood and stone, build a campfire, and survive three nights on the island"></canvas>
-<p id="status" role="status" aria-live="polite"></p>
-<script type="module" src="./src/main.js"></script>
+<div id="wrap">
+  <h1>EMBERFALL <span>— BERTAHAN 3 MALAM</span></h1>
+  <canvas id="game" width="1280" height="720"></canvas>
+  <p><b>WASD</b> gerak &nbsp;•&nbsp; <b>Klik</b> ayun kapak / kumpul / isi api &nbsp;•&nbsp; <b>1</b> api &nbsp;<b>2</b> duri &nbsp;<b>3</b> masak &nbsp;<b>4</b> perban &nbsp;•&nbsp; <b>E</b> makan &nbsp;<b>Q</b> perban &nbsp;<b>P</b> jeda &nbsp;<b>M</b> bisu</p>
+</div>
+<script src="src/config.js"></script>
+<script src="src/random.js"></script>
+<script src="src/world.js"></script>
+<script src="src/input.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/render.js"></script>
+<script src="src/shots.js"></script>
+<script src="src/main.js"></script>
 </body>
 </html>

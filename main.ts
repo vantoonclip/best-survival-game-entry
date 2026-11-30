@@ -1,44 +1,65 @@
-// Emberfall — a best-survival-game entry (Node 22, standard library only). The game is this
-// directory's game/ folder, plain static files a desktop browser loads offline (game/index.html
-// and its ES modules, no library and no network request), and this program hands it in: it
-// copies game/ and screenshots/ from beside this file to /output and writes
-// /output/dossier.json, the summary the judge reads, with the vendored make.fun library.
-//
-// Serve it locally with `python3 -m http.server` from this directory, then open
-// http://localhost:8000/game/ — or take the screenshots with the Playwright script in /tmp.
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+/**
+ * EMBERFALL — hand-in program for make.fun best-survival-game-20261130-2200.
+ *
+ * What it does, in order:
+ *   1. Finds this repository (the folder holding this file) and the output
+ *      folder: /output, or MAKEFUN_OUTPUT_DIR when that variable is set.
+ *   2. Wipes the output folder and copies game/ and screenshots/ into it.
+ *   3. Builds dossier.json from exactly what was copied, using the kit's
+ *      buildDossier from vendor/makefun-game.ts, and writes it to /output.
+ *
+ * Runs on Node 22+ with the standard library only, no network, no installs.
+ * Two runs over the same repository write byte-identical output.
+ */
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
-import { DossierError, type DossierCaps } from './vendor/makefun-game.ts';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
-
-// The scorer's own caps: only text_max_bytes shapes the bytes; the others refuse an entry the
-// scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/
-// or 48 MiB of game files, in all, or a path under game/ over 1000 bytes).
-const caps: DossierCaps = {
+// Caps the sealed scorer enforces on a valid entry.
+const DOSSIER_CAPS = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
   game_max_files: 993,
-  game_max_bytes: 50331648,
+  game_max_bytes: 48 * 1024 * 1024,
   game_path_max_bytes: 1000,
 };
-try {
-  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-  console.log(`emberfall: wrote ${out}/game, ${out}/screenshots and ${out}/dossier.json`);
-} catch (err) {
-  if (err instanceof DossierError) {
-    console.error(`main.ts: no dossier.json written: ${err.message}`);
-    process.exitCode = 1;
-  } else throw err;
+
+function fail(message: string): never {
+  console.error('main.ts: ' + message);
+  process.exit(1);
 }
+
+function main(): void {
+  const repoRoot = dirname(fileURLToPath(import.meta.url));
+  const outDir = process.env.MAKEFUN_OUTPUT_DIR
+    ? resolve(process.env.MAKEFUN_OUTPUT_DIR)
+    : '/output';
+
+  for (const name of ['game', 'screenshots']) {
+    const src = join(repoRoot, name);
+    if (!existsSync(src)) fail('missing ' + name + '/ in ' + repoRoot);
+  }
+
+  // A clean output folder every run: nothing stale can sneak into the entry.
+  rmSync(outDir, { recursive: true, force: true });
+  mkdirSync(outDir, { recursive: true });
+  cpSync(join(repoRoot, 'game'), join(outDir, 'game'), { recursive: true });
+  cpSync(join(repoRoot, 'screenshots'), join(outDir, 'screenshots'), { recursive: true });
+
+  // The dossier is built from the copied output, so it always describes
+  // exactly the files the grader will see.
+  let dossier: Uint8Array;
+  try {
+    dossier = buildDossier(outDir, DOSSIER_CAPS);
+  } catch (err) {
+    fail('buildDossier failed: ' + (err as Error).message);
+  }
+  writeFileSync(join(outDir, 'dossier.json'), dossier);
+
+  console.log('EMBERFALL hand-in complete: ' + outDir);
+  console.log('  game/ + screenshots/ copied, dossier.json written (' + dossier.length + ' bytes)');
+}
+
+main();
