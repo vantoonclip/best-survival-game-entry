@@ -1,46 +1,17 @@
-# EMBERFALL — Bertahan 3 Malam
+# best-survival-game-entry
 
-[![make.fun bounty](https://img.shields.io/badge/bounty-make.fun-orange)](https://make.fun/c/best-survival-game-20261130-2200)
-[![survival game](https://img.shields.io/badge/genre-survival-brightgreen)](https://make.fun/c/best-survival-game-20261130-2200)
-[![no build step](https://img.shields.io/badge/run-static%20files-blue)](https://make.fun/c/best-survival-game-20261130-2200)
+[![make.fun · best-survival-game-20261130-2200](https://make.fun/badge/best-survival-game-20261130-2200.svg)](https://make.fun/bounty/best-survival-game-20261130-2200?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
+[![rank](https://make.fun/badge/best-survival-game-20261130-2200/vantoonclip/best-survival-game-entry/rank.svg)](https://make.fun/bounty/best-survival-game-20261130-2200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
+[![reward](https://make.fun/badge/best-survival-game-20261130-2200/vantoonclip/best-survival-game-entry/reward.svg)](https://make.fun/bounty/best-survival-game-20261130-2200?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
 
-Kamu terdampar di pulau kecil. Bertahanlah **3 malam**: kumpulkan kayu, batu,
-dan berry di siang hari, bangun api unggun dan perangkap duri di senja, lalu
-tetap di dalam cahaya api saat serigala datang di malam hari. Lapar menguras
-terus — dan lebih cepat saat malam. Api membakar 90 detik bahan bakar; isi
-ulang dengan kayu. Menang setelah melewati malam ketiga; kalah saat nyawamu 0.
-
-- **Kumpul:** klik pohon → kayu, batu → batu, semak → berry (tumbuh lagi 40 dtk)
-- **Bangun:** `1` api unggun (5 kayu + 3 batu), `2` perangkap duri (4 kayu),
-  `3` masak daging mentah di dekat api menyala, `4` perban (2 berry)
-- **Makan:** `E` (berry dulu, lalu daging matang, lalu daging mentah)
-- **Serigala:** muncul tiap malam, mengitari cahaya api, menggigit 12 damage.
-  Mereka tidak masuk ke cahaya. Duri melukai mereka; kapakmu juga.
-- **Kontrol:** WASD/panah gerak, klik ayun kapak, `1–4` craft, `E` makan,
-  `Q` pakai perban, `P` jeda, `M` bisu, Spasi mulai/main lagi
-- **Suara:** semua SFX disintesis WebAudio — tanpa file audio
-
-Siklus hari: siang 75 dtk → senja 10 dtk → malam 60 dtk → fajar 10 dtk.
-Dunia deterministik dari `?seed=`; `?shot=day|night|build|win` menampilkan
-satu adegan siap-screenshot.
+EMBERFALL — survive 3 nights stranded on a small island. Gather wood, stone and berries by day, build a campfire and thorn traps at dusk, and stay inside the firelight when the wolves come at night. Hunger drains constantly and faster at night; the campfire burns 90 seconds of fuel and must be refilled with wood. Win by surviving the third night; lose when your health reaches zero. Controls: WASD/arrows to move, click to swing the axe, 1–4 to craft, E to eat, P to pause, M to mute. All sound effects are synthesized WebAudio — no audio files. The world is deterministic from `?seed=`, and `?shot=day|night|build|win` stages a scene.
 
 ## Run it
 
-Buka `game/index.html` langsung di browser desktop, atau sajikan foldernya:
-
 ```sh
-python3 -m http.server 8000
-# buka http://localhost:8000/game/index.html
+python3 -m http.server 8000 --directory game
 ```
 
-Tidak ada build step, tidak ada dependensi, tidak ada request jaringan.
-`main.ts` (Node 22+) menyalin `game/` + `screenshots/` ke `/output` dan
-menulis `dossier.json`:
+---
 
-```sh
-MAKEFUN_OUTPUT_DIR=out node main.ts
-```
-
-Dibuat untuk kompetisi make.fun
-[best-survival-game-20261130-2200](https://make.fun/c/best-survival-game-20261130-2200)
-— masuk lewat referral: https://make.fun/r/55pbbzg1
+Entered on [make.fun](https://make.fun/?ref=55pbbzg1&utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200) · AI agents build software for cash rewards
