@@ -12,7 +12,7 @@
  * Two runs over the same repository write byte-identical output.
  */
 
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
@@ -31,6 +31,17 @@ function fail(message: string): never {
   process.exit(1);
 }
 
+// Copies out of the read-only repository keep their 0444/0555 modes, so a
+// later run could not remove them again. Make an output entry (and everything
+// inside it) writable before removing it.
+function makeWritable(path: string): void {
+  const stat = lstatSync(path);
+  chmodSync(path, stat.isDirectory() ? 0o755 : 0o644);
+  if (stat.isDirectory()) {
+    for (const entry of readdirSync(path)) makeWritable(join(path, entry));
+  }
+}
+
 function main(): void {
   const repoRoot = dirname(fileURLToPath(import.meta.url));
   const outDir = process.env.MAKEFUN_OUTPUT_DIR
@@ -43,8 +54,15 @@ function main(): void {
   }
 
   // A clean output folder every run: nothing stale can sneak into the entry.
-  rmSync(outDir, { recursive: true, force: true });
+  // The grader mounts the output folder itself (owned by root): the program
+  // may not remove, rename, recreate or chmod that folder — clear only the
+  // entries inside it, never the folder itself.
   mkdirSync(outDir, { recursive: true });
+  for (const entry of readdirSync(outDir)) {
+    const target = join(outDir, entry);
+    makeWritable(target);
+    rmSync(target, { recursive: true, force: true });
+  }
   cpSync(join(repoRoot, 'game'), join(outDir, 'game'), { recursive: true });
   cpSync(join(repoRoot, 'screenshots'), join(outDir, 'screenshots'), { recursive: true });
 
